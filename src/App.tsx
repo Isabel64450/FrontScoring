@@ -1,122 +1,130 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import heroImg from './assets/hero.png'
-import './App.css'
+import { useState, useEffect } from "react";
+import { getPrediction } from "./services/api";
+import ScoreCard from "./components/ScoreCard";
+import FeatureList from "./components/FeaturesList";
 
+type PredictionResponse = {
+  base_value: number;
+  client_id: number;
+  feature_names: string[];
+  probability: number;
+  risk_level: string;
+  score_percent: number;
+  shap_values: number[];
+};
+const styles: Record<string, React.CSSProperties> = {
+   page: {
+    minHeight: "100vh",
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    alignItems: "center",
+    background: "#f5f7fa"
+  },
+  container: {
+    display: "flex",
+    gap: 12,
+    marginTop: 20,
+    alignItems: "center"
+  },
+
+  select: {
+    padding: "10px 14px",
+    borderRadius: 10,
+    border: "1px solid #ddd",
+    fontSize: 14,
+    outline: "none",
+    cursor: "pointer",
+    background: "#fff",
+    transition: "0.2s",
+  },
+
+  button: {
+    padding: "10px 18px",
+    borderRadius: 10,
+    border: "none",
+    background: "#3498db",
+    color: "white",
+    fontWeight: 600,
+    cursor: "pointer",
+    transition: "0.2s",
+  }
+};
 function App() {
-  const [count, setCount] = useState(0)
+  const [clients, setClients] = useState<number[]>([]);
+  const [selectedClient, setSelectedClient] = useState<number | null>(null);
+  const [result, setResult] = useState<PredictionResponse | null>(null);
+
+
+useEffect(() => {
+  const fetchClients = async () => {
+    const res = await fetch("http://127.0.0.1:5000/clients");
+    const data = await res.json();
+    setClients(data);
+  };
+
+  fetchClients();
+}, []);
+
+
+
+
+
+
+
+  const handlePredict = async () => {
+    try{
+    if (selectedClient===null) return;
+   
+
+    const data = await getPrediction({
+      SK_ID_CURR: selectedClient
+    });
+    setResult(data);
+  } catch (error) {
+    console.error("API error:", error);
+  }
+  };
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+    <div style={{ padding: "40px" }}>
+      <h1>Credit Scoring Dashboard</h1>
+      <div style={styles.container}>
+  <select
+    style={styles.pages}
+    onChange={(e) => setSelectedClient(Number(e.target.value))}
+  >
+    <option value="">Select a client</option>
 
-      <div className="ticks"></div>
+    {clients.map((id) => (
+      <option key={id} value={id}>
+        Client {id}
+      </option>
+    ))}
+  </select>
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+  <button style={styles.button} onClick={handlePredict}>
+    Predict Risk
+  </button>
+</div>
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      {result && (
+        <>
+          <ScoreCard
+            score={result.probability}
+            risk={result.risk_level}
+          />
+
+          <FeatureList
+            features={result.shap_values?.map((v: number, i: number) => ({
+              name: result.feature_names?.[i] || `Feature ${i}`,
+              value: v
+            })) ?? []}
+          />
+        </>
+      )}
+    </div>
+  );
 }
 
-export default App
+export default App;
